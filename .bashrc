@@ -1,5 +1,9 @@
 export EDITOR='vim'
 
+# asdf
+. "/opt/homebrew/opt/asdf/libexec/asdf.sh"
+. "/opt/homebrew/opt/asdf/etc/bash_completion.d/asdf.bash"
+
 [ -f ~/.fzf.bash ] && source ~/.fzf.bash
 
 # fbr - checkout git branch
@@ -18,3 +22,4 @@ fbr() {
            fzf-tmux -d $(( 2 + $(wc -l <<< "$branches") )) +m) &&
   git checkout $(echo "$branch" | sed "s/.* //" | sed "s#remotes/[^/]*/##")
 }
+export PATH="$HOME/.local/bin:$PATH"
