@@ -1,0 +1,12 @@
+onboarding = false
+
+[ui.toast]
+delivery = "terminal"
+
+[ui]
+status_indicators = "symbols"
+agent_panel_sort = "priority"
+
+[theme]
+name = "solarized"
+auto_switch = true
