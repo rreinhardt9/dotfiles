@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Browse GitHub pull requests from the terminal via `gh api graphql` + fzf.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: prs [preset] [--all] [--owner NAME | -R OWNER/REPO]
+
+Presets:
+  review        PRs requesting your review, excluding ones someone else
+                already approved (default)
+  review --all  PRs requesting your review, including already-approved ones
+  mine          Your open, non-draft PRs
+  drafts        Your draft PRs
+
+Scope (optional, applies to any preset):
+  --owner NAME    Limit to one org or user, e.g. --owner CareerPlug
+  -R OWNER/REPO   Limit to one repo, e.g. -R CareerPlug/ats
+  (none)          Search everywhere you have access
+
+Inside the picker:
+  type              fuzzy filter
+  enter             open the highlighted PR in your browser (picker stays open)
+  ?                 toggle the preview pane (off by default)
+  shift-up/down     scroll the preview a line at a time
+  pgup/pgdn         scroll the preview a page at a time
+  ctrl-r            re-run the search
+  esc / ctrl-c      quit
+EOF
+}
+
+build_query() {
+  local preset="$1" all="$2" owner="$3" repo="$4"
+  local q="is:pr is:open sort:updated-desc"
+  case "$preset" in
+    review)
+      q+=" review-requested:@me"
+      [[ "$all" == 1 ]] || q+=" -review:approved"
+      ;;
+    mine) q+=" author:@me draft:false" ;;
+    drafts) q+=" author:@me draft:true" ;;
+    *) echo "unknown preset: $preset" >&2; exit 1 ;;
+  esac
+  [[ -z "$owner" ]] || q+=" owner:$owner"
+  [[ -z "$repo" ]] || q+=" repo:$repo"
+  printf '%s' "$q"
+}
+
+fetch_rows() {
+  local query
+  query=$(build_query "$@")
+  gh api graphql -f query='
+    query($q: String!) {
+      viewer { login }
+      search(query: $q, type: ISSUE, first: 50) {
+        nodes {
+          ... on PullRequest {
+            number
+            title
+            isDraft
+            updatedAt
+            url
+            reviewDecision
+            author { login }
+            repository { nameWithOwner }
+            commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+            reviews(last: 20) { nodes { state author { login } } }
+          }
+        }
+      }
+    }' -f q="$query" --jq '
+      def pad(n): (tostring + "                                                                     ")[0:n];
+      .data.viewer.login as $me
+      | .data.search.nodes[]
+      | select(.number != null)
+      | {
+          author: .author.login,
+          repo: .repository.nameWithOwner,
+          status: (
+            if .isDraft then "draft"
+            elif .reviewDecision == "APPROVED" then "approved"
+            elif .reviewDecision == "CHANGES_REQUESTED" then "changes"
+            elif ([.reviews.nodes[] | select(.author.login != $me) | select(.state == "COMMENTED" or .state == "CHANGES_REQUESTED")] | length) > 0 then "commented"
+            elif .reviewDecision == "REVIEW_REQUIRED" then "pending"
+            else "-" end
+          ),
+          ci: (
+            .commits.nodes[0].commit.statusCheckRollup.state as $s
+            | if $s == "SUCCESS" then "pass"
+              elif $s == "FAILURE" or $s == "ERROR" then "fail"
+              elif $s == null then "-"
+              else "pend" end
+          ),
+          age: (
+            .updatedAt | fromdateiso8601 | (now - .) as $a
+            | if $a < 3600 then (($a/60)|floor|tostring) + "m"
+              elif $a < 86400 then (($a/3600)|floor|tostring) + "h"
+              else (($a/86400)|floor|tostring) + "d" end
+          ),
+          title: .title,
+          number: .number,
+          url: .url
+        }
+      | [
+          (
+            (.author|pad(14)) + (.repo|pad(26)) + (("#" + (.number|tostring))|pad(8))
+            + (.status|pad(11)) + (.ci|pad(6)) + (.age|pad(6)) + " " + .title
+          ),
+          (.number|tostring),
+          .url
+        ]
+      | @tsv
+    '
+}
+
+main() {
+  local preset="review" all=0 owner="" repo=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      review|mine|drafts) preset="$1" ;;
+      --all) all=1 ;;
+      --owner) owner="$2"; shift ;;
+      -R|--repo) repo="$2"; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *) echo "unknown argument: $1" >&2; usage; exit 1 ;;
+    esac
+    shift
+  done
+
+  local q_owner q_repo
+  printf -v q_owner '%q' "$owner"
+  printf -v q_repo '%q' "$repo"
+  local reload_cmd="$0 --rows $preset $all $q_owner $q_repo"
+
+  fetch_rows "$preset" "$all" "$owner" "$repo" | fzf \
+    --delimiter='\t' \
+    --with-nth=1 \
+    --ansi \
+    --header 'enter: open   ?: toggle preview   shift-up/down, pgup/pgdn: scroll preview   ctrl-r: refresh' \
+    --preview 'gh pr view {2} --repo "$(echo {3} | sed -E "s#https://github.com/([^/]+/[^/]+)/.*#\1#")" \
+      --json body,reviews,comments --jq '"'"'
+        (
+          [.reviews[] | select(.body != "") | "**" + .author.login + "** (" + .state + ")\n" + .body]
+          + [.comments[] | "**" + .author.login + "**\n" + .body]
+        ) as $items
+        | (.body // "_no description_") + "\n\n---\n\n" +
+          (if ($items|length) == 0 then "No reviews or comments"
+           else ($items | join("\n\n---\n\n"))
+           end)
+      '"'"' 2>/dev/null' \
+    --preview-window=down:60%:wrap:hidden \
+    --bind "ctrl-r:reload($reload_cmd)" \
+    --bind 'enter:execute-silent(open {3})' \
+    --bind '?:toggle-preview' \
+    --bind 'shift-up:preview-up,shift-down:preview-down' \
+    --bind 'pgup:preview-page-up,pgdn:preview-page-down'
+}
+
+if [[ "${1:-}" == "--rows" ]]; then
+  shift
+  fetch_rows "$@"
+else
+  main "$@"
+fi
