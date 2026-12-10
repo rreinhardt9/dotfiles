@@ -8,7 +8,6 @@ status_indicators = "symbols"
 agent_panel_sort = "priority"
 
 [keys]
-prefix = "ctrl+space"
 focus_agent = "prefix+alt+1..9"
 
 [theme]
