@@ -1,2 +1,3 @@
 theme = dark:iTerm2 Solarized Dark,light:iTerm2 Solarized Light
 palette = 8=#002b36
+macos-option-as-alt = left
