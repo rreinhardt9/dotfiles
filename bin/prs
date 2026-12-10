@@ -10,8 +10,7 @@ Presets:
   review        PRs requesting your review, excluding ones someone else
                 already approved (default)
   review --all  PRs requesting your review, including already-approved ones
-  mine          Your open, non-draft PRs
-  drafts        Your draft PRs
+  mine          Your open PRs, drafts included (status column shows "draft")
 
 Scope (optional, applies to any preset):
   --owner NAME    Limit to one org or user, e.g. --owner CareerPlug
@@ -37,8 +36,7 @@ build_query() {
       q+=" review-requested:@me"
       [[ "$all" == 1 ]] || q+=" -review:approved"
       ;;
-    mine) q+=" author:@me draft:false" ;;
-    drafts) q+=" author:@me draft:true" ;;
+    mine) q+=" author:@me" ;;
     *) echo "unknown preset: $preset" >&2; exit 1 ;;
   esac
   [[ -z "$owner" ]] || q+=" owner:$owner"
@@ -69,47 +67,49 @@ fetch_rows() {
         }
       }
     }' -f q="$query" --jq '
-      def pad(n): (tostring + "                                                                     ")[0:n];
       .data.viewer.login as $me
-      | .data.search.nodes[]
-      | select(.number != null)
-      | {
-          author: .author.login,
-          repo: .repository.nameWithOwner,
-          status: (
-            if .isDraft then "draft"
-            elif .reviewDecision == "APPROVED" then "approved"
-            elif .reviewDecision == "CHANGES_REQUESTED" then "changes"
-            elif ([.reviews.nodes[] | select(.author.login != $me) | select(.state == "COMMENTED" or .state == "CHANGES_REQUESTED")] | length) > 0 then "commented"
-            elif .reviewDecision == "REVIEW_REQUIRED" then "pending"
-            else "-" end
-          ),
-          ci: (
-            .commits.nodes[0].commit.statusCheckRollup.state as $s
-            | if $s == "SUCCESS" then "pass"
-              elif $s == "FAILURE" or $s == "ERROR" then "fail"
-              elif $s == null then "-"
-              else "pend" end
-          ),
-          age: (
-            .updatedAt | fromdateiso8601 | (now - .) as $a
-            | if $a < 3600 then (($a/60)|floor|tostring) + "m"
-              elif $a < 86400 then (($a/3600)|floor|tostring) + "h"
-              else (($a/86400)|floor|tostring) + "d" end
-          ),
-          title: .title,
-          number: .number,
-          url: .url
-        }
       | [
-          (
-            (.author|pad(14)) + (.repo|pad(26)) + (("#" + (.number|tostring))|pad(8))
-            + (.status|pad(11)) + (.ci|pad(6)) + (.age|pad(6)) + " " + .title
-          ),
-          (.number|tostring),
-          .url
+          .data.search.nodes[]
+          | select(.number != null)
+          | {
+              author: .author.login,
+              repo: .repository.nameWithOwner,
+              status: (
+                if .isDraft then "draft"
+                elif .reviewDecision == "APPROVED" then "approved"
+                elif .reviewDecision == "CHANGES_REQUESTED" then "changes"
+                elif ([.reviews.nodes[] | select(.author.login != $me) | select(.state == "COMMENTED" or .state == "CHANGES_REQUESTED")] | length) > 0 then "commented"
+                elif .reviewDecision == "REVIEW_REQUIRED" then "pending"
+                else "-" end
+              ),
+              ci: (
+                .commits.nodes[0].commit.statusCheckRollup.state as $s
+                | if $s == "SUCCESS" then "pass"
+                  elif $s == "FAILURE" or $s == "ERROR" then "fail"
+                  elif $s == null then "-"
+                  else "pend" end
+              ),
+              age: (
+                .updatedAt | fromdateiso8601 | (now - .) as $a
+                | if $a < 3600 then (($a/60)|floor|tostring) + "m"
+                  elif $a < 86400 then (($a/3600)|floor|tostring) + "h"
+                  else (($a/86400)|floor|tostring) + "d" end
+              ),
+              title: .title,
+              number: .number,
+              url: .url
+            }
+          | [
+              (
+                "#" + (.number|tostring) + "  " + .title + "\n  "
+                + .author + " · " + .repo + " · " + .status + " · " + .ci + " · " + .age
+              ),
+              (.number|tostring),
+              .url
+            ]
+          | join("\t")
         ]
-      | @tsv
+      | join("\u0000")
     '
 }
 
@@ -117,7 +117,7 @@ main() {
   local preset="review" all=0 owner="" repo=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      review|mine|drafts) preset="$1" ;;
+      review|mine) preset="$1" ;;
       --all) all=1 ;;
       --owner) owner="$2"; shift ;;
       -R|--repo) repo="$2"; shift ;;
@@ -133,9 +133,13 @@ main() {
   local reload_cmd="$0 --rows $preset $all $q_owner $q_repo"
 
   fetch_rows "$preset" "$all" "$owner" "$repo" | fzf \
+    --read0 \
     --delimiter='\t' \
     --with-nth=1 \
     --ansi \
+    --highlight-line \
+    --gap \
+    --gap-line='─' \
     --header 'enter: open   ?: toggle preview   shift-up/down, pgup/pgdn: scroll preview   ctrl-r: refresh' \
     --preview 'gh pr view {2} --repo "$(echo {3} | sed -E "s#https://github.com/([^/]+/[^/]+)/.*#\1#")" \
       --json body,reviews,comments --jq '"'"'
