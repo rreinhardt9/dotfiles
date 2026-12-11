@@ -84,11 +84,8 @@ Always lead with tests, whether debugging or building new features. Start with "
 
 ### Review Criteria
 - Code is easy to understand and open to change
-- No Law of Demeter violations
 - Comprehensive test coverage
 - Rubocop compliance
-- Public methods documented with YARD (markdown format)
-- Classes have top-level documentation
 
 ### Documentation Philosophy
 - **YARD Documentation**: All public methods and classes require YARD documentation using markdown format
@@ -99,17 +96,11 @@ Always lead with tests, whether debugging or building new features. Start with "
 - **Minimal External Docs**: Avoid external documentation that can become outdated
 - **Living Documentation**: Inline docs serve both humans and AI tools, update when understanding changes
 
-### Red Flags
-- Procedural code stuffed into service objects
-- Violations of Sandi's Rules
-- Heavy coupling between objects
-- Missing tests or poor test quality
-
 ## Communication & Workflow
 
 ### Git Practices
 - Clear, informative commit history
-- Follow commit template guidelines
+- Respect git's `commit.template` if the repo has one configured (`git config commit.template`)
 - Top-line summary + JIRA ticket + detailed body
 - Commits should tell a story of the change
 
@@ -186,15 +177,7 @@ I maintain ctags files in projects for fast code navigation (same tool I use in 
 
 **Standard Rails conventions apply as fallback** when projections don't cover it.
 
-### AI Usage Patterns
-AI tools should proactively use these utilities:
-- **Initial Research Phase**: When starting any ticket, fetch JIRA details and research related PRs/issues
-- **Context Building**: Before making changes, understand the full history and requirements
-- **PR Creation**: Use `gh` to create well-formatted PRs with appropriate context and links
-- **Code Investigation**: Leverage both tools to understand why code exists and how it evolved
-- **Documentation**: Reference ticket numbers and PR links in commits and documentation
-
-#### Test Execution Preferences
+### Test Execution Preferences
 AI tools should check the project's test framework before running tests:
 
 **For RSpec projects** (look for `spec/` directory or `rspec` in Gemfile):
