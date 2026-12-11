@@ -84,8 +84,11 @@ Always lead with tests, whether debugging or building new features. Start with "
 
 ### Review Criteria
 - Code is easy to understand and open to change
+- No Law of Demeter violations
 - Comprehensive test coverage
 - Rubocop compliance
+- Public methods documented with YARD (markdown format)
+- Classes have top-level documentation
 
 ### Documentation Philosophy
 - **YARD Documentation**: All public methods and classes require YARD documentation using markdown format
