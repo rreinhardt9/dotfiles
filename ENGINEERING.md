@@ -129,12 +129,7 @@ Always lead with tests, whether debugging or building new features. Start with "
 I have the JIRA CLI configured locally — see the `jira-cli` skill (installed via `gh skill install ankitpokhrel/jira-cli`) for usage, JQL patterns, and safe-execution guidance.
 
 ### GitHub CLI (`gh`)
-The GitHub CLI is available for comprehensive repository operations:
-- **Pull Request Management**: Create, review, and research pull requests with full context
-- **Repository Insights**: Understand project history, contributors, and development patterns
-- **Issue Research**: Investigate related issues, discussions, and their resolution history
-- **Workflow Automation**: Streamline common GitHub operations like creating PRs with proper templates and metadata
-- **Code History**: Research commit history, blame information, and change context
+See the `gh` skill (installed via `gh skill install cli/cli gh`) for usage, flags, and gotchas.
 
 ### Code Navigation with ctags
 I maintain ctags files in projects for fast code navigation (same tool I use in vim). AI tools should leverage these when available — see the `ctags-navigation` skill for how (definition lookup, surveying existing domain objects before adding a new one, staleness checks, and when to fall back to Grep).
