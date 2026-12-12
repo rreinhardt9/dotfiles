@@ -126,37 +126,7 @@ Always lead with tests, whether debugging or building new features. Start with "
 ## Development Tools & CLI Utilities
 
 ### JIRA CLI
-I have the JIRA CLI configured locally, which AI tools should leverage for:
-- **Ticket Research**: Retrieve detailed information about any JIRA ticket including descriptions, acceptance criteria, and comments
-- **Context Gathering**: Understand requirements and background when starting work on a ticket
-- **History Tracking**: Research the evolution of features or bug fixes through ticket discussions and updates
-- **Requirement Clarification**: Access stakeholder feedback and technical discussions captured in ticket comments
-
-**Usage:**
-```bash
-# View ticket with comments (default shows 1 comment)
-jira issue view TICKET-123 --comments 10
-
-# View ticket without comments
-jira issue view TICKET-123
-
-# Add comment from string
-jira issue comment add TICKET-123 "Comment text here"
-
-# Add comment from file (use --template flag, NOT --comment)
-jira issue comment add TICKET-123 --template /path/to/file.md
-
-# Add comment from stdin (use --template - or pipe)
-cat file.md | jira issue comment add TICKET-123 --template -
-# OR
-echo "Comment text" | jira issue comment add TICKET-123
-```
-
-When using Jira CLI, be sure to retrieve the comments if there are any as they often hold additional context that can help with understanding the ticket.
-
-**Common Mistakes:**
-- ❌ `--comment` flag doesn't exist - use `--template` instead for file input
-- ✅ For stdin: use `--template -` or just pipe without flags
+I have the JIRA CLI configured locally — see the `jira-cli` skill (installed via `gh skill install ankitpokhrel/jira-cli`) for usage, JQL patterns, and safe-execution guidance.
 
 ### GitHub CLI (`gh`)
 The GitHub CLI is available for comprehensive repository operations:
