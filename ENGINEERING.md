@@ -106,6 +106,7 @@ Always lead with tests, whether debugging or building new features. Start with "
 - Respect git's `commit.template` if the repo has one configured (`git config commit.template`)
 - Top-line summary + JIRA ticket + detailed body
 - Commits should tell a story of the change
+- When composing a commit message, use the `writing-commit-messages` skill for template precedence, format, and the AI-assistance trailer convention
 
 ### Gem Selection
 - Actively maintained and frequently updated
